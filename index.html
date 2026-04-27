@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>照片画廊</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=SF+Pro+Display:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif; }
+    
+    body { background: #000; color: #f5f5f7; }
+    
+    /* 瀑布流布局 */
+    .masonry {
+      column-count: 1;
+      column-gap: 16px;
+    }
+    @media (min-width: 640px) { .masonry { column-count: 2; } }
+    @media (min-width: 1024px) { .masonry { column-count: 3; } }
+    @media (min-width: 1400px) { .masonry { column-count: 4; } }
+    
+    .masonry-item {
+      break-inside: avoid;
+      margin-bottom: 16px;
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94), opacity 0.3s ease;
+    }
+    
+    .masonry-item:hover { transform: scale(1.02); }
+    .masonry-item img, .masonry-item video { width: 100%; display: block; object-fit: cover; }
+    
+    /* 渐入动画 */
+    .fade-in { animation: fadeIn 0.6s ease-out forwards; opacity: 0; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    
+    /* 模态框 */
+    .modal { backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+    
+    /* 上传区域 */
+    .upload-zone { border: 2px dashed rgba(255,255,255,0.3); transition: all 0.3s ease; }
+    .upload-zone:hover, .upload-zone.dragover { border-color: #2997ff; background: rgba(41,151,255,0.1); }
+    
+    /* 筛选标签 */
+    .filter-btn { transition: all 0.2s ease; }
+    .filter-btn.active { background: #f5f5f7; color: #000; }
+    
+    /* 滚动条 */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.4); }
+    
+    /* 标签样式 */
+    .media-tag {
+      position: absolute; bottom: 8px; right: 8px;
+      background: rgba(0,0,0,0.7); padding: 4px 8px;
+      border-radius: 6px; font-size: 12px; backdrop-filter: blur(10px);
+    }
+    
+    /* 背景主题 */
+    .bg-dark { background: #000; color: #f5f5f7; }
+    .bg-light { background: #f8f8f8; color: #1d1d1f; }
+    .bg-gradient-sunset { background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%); color: #fff; }
+    .bg-gradient-ocean { background: linear-gradient(135deg, #00c6fb 0%, #005bea 100%); color: #fff; }
+    .bg-gradient-forest { background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); color: #fff; }
+    .bg-gradient-night { background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%); color: #f5f5f7; }
+    .bg-gradient-warm { background: linear-gradient(135deg, #ee9ca7 0%, #ffdde1 100%); color: #1d1d1f; }
+    .bg-gradient-gold { background: linear-gradient(135deg, #b8860b 0%, #ffd700 50%, #ffec8b 100%); color: #1d1d1f; }
+    
+    /* 主题切换面板 */
+    .theme-panel { background: rgba(30,30,30,0.95); backdrop-filter: blur(20px); }
+    .theme-option { width: 40px; height: 40px; border-radius: 50%; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; border: 2px solid transparent; }
+    .theme-option:hover { transform: scale(1.1); }
+    .theme-option.active { border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,0.5); }
+    
+    /* 主题适配 */
+    .bg-light .filter-btn { background: rgba(0,0,0,0.08); color: #1d1d1f; }
+    .bg-light .filter-btn.active { background: #1d1d1f; color: #fff; }
+    .bg-light .filter-btn:hover:not(.active) { background: rgba(0,0,0,0.15); }
+    .bg-light nav { background: rgba(248,248,248,0.8); }
+    .bg-light select { background: rgba(0,0,0,0.08); color: #1d1d1f; }
+    .bg-light ::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.2); }
+    .bg-light .upload-zone { border-color: rgba(0,0,0,0.2); }
+    .bg-light .text-gray-400, .bg-light .text-gray-500 { color: #666 !important; }
+    
+    .bg-gradient-sunset nav, .bg-gradient-ocean nav, .bg-gradient-forest nav, .bg-gradient-warm nav, .bg-gradient-gold nav { background: rgba(255,255,255,0.2); }
+    .bg-gradient-sunset select, .bg-gradient-ocean select, .bg-gradient-forest select, .bg-gradient-warm select, .bg-gradient-gold select { background: rgba(255,255,255,0.3); color: inherit; }
+    
+    /* 下拉菜单 */
+    select option { background: #1d1d1f; color: #f5f5f7; padding: 8px 12px; }
+    .bg-light select option { background: #fff; color: #1d1d1f; }
+    
+    /* 自定义颜色 */
+    .bg-custom { background: var(--custom-bg); color: var(--custom-text); }
+    
+    /* 选中状态 */
+    .masonry-item.selected { outline: 3px solid #2997ff; outline-offset: 2px; }
+    .masonry-item .checkbox {
+      position: absolute; top: 8px; left: 8px;
+      width: 24px; height: 24px; border-radius: 50%;
+      background: rgba(0,0,0,0.5); border: 2px solid rgba(255,255,255,0.8);
+      display: none; align-items: center; justify-content: center; transition: all 0.2s;
+    }
+    .masonry-item.selected .checkbox { display: flex; background: #2997ff; border-color: #2997ff; }
+    .select-mode .masonry-item .checkbox { display: flex; }
+    .select-mode .masonry-item:hover .checkbox { transform: scale(1.1); }
+    
+    /* 幻灯片播放 */
+    .slide-show-container {
+      position: fixed; inset: 0; z-50;
+      background: #000;
+    }
+    .slide-image {
+      width: 100%; height: 100%;
+      object-fit: contain;
+      animation: slideIn 0.5s ease-out;
+    }
+    @keyframes slideIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+    
+    /* 进度条 */
+    .progress-bar { height: 3px; background: rgba(255,255,255,0.3); border-radius: 2px; overflow: hidden; }
+    .progress-fill { height: 100%; background: #2997ff; transition: width 0.1s linear; }
+    
+    /* 相册网格 */
+    .album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 8px; }
+    .album-thumb { aspect-ratio: 1; border-radius: 8px; overflow: hidden; cursor: pointer; border: 2px solid transparent; transition: all 0.2s; }
+    .album-thumb:hover { border-color: rgba(255,255,255,0.5); }
+    .album-thumb.selected { border-color: #2997ff; }
+    .album-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    
+    /* 音乐播放器样式 */
+    .music-panel { background: rgba(20,20,20,0.98); backdrop-filter: blur(20px); }
+    .music-item { padding: 12px; border-radius: 10px; cursor: pointer; transition: all 0.2s; }
+    .music-item:hover { background: rgba(255,255,255,0.1); }
+    .music-item.playing { background: rgba(41,151,255,0.2); border: 1px solid rgba(41,151,255,0.5); }
+    .music-control-bar { background: rgba(20,20,20,0.95); backdrop-filter: blur(20px); }
+    input[type="range"] { -webkit-appearance: none; background: rgba(255,255,255,0.2); border-radius: 5px; height: 4px; }
+    input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #2997ff; cursor: pointer; }
+  </style>
+</head>
+<body class="min-h-screen">
+  <div id="app">
+    <!-- 导航栏 -->
+    <nav class="fixed top-0 left-0 right-0 z-50 px-6 py-4 backdrop-blur-xl bg-black/60">
+      <div class="max-w-7xl mx-auto flex items-center justify-between">
+        <div class="flex items-center gap-4">
+          <h1 class="text-2xl font-semibold tracking-tight text-white cursor-pointer" onclick="showGallery()">画廊</h1>
+          <div class="flex gap-2">
+            <button onclick="showGallery()" class="px-4 py-2 text-sm rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors">瀑布流</button>
+            <button onclick="showAlbum()" class="px-4 py-2 text-sm rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors">相册库</button>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <button onclick="toggleMusicPanel()" id="musicBtn" class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors" title="背景音乐">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/></svg>
+          </button>
+          <button onclick="openSlideshowSelect()" id="playBtn" class="hidden px-4 py-2 text-sm rounded-full bg-red-500/80 text-white hover:bg-red-500 transition-colors flex items-center gap-2">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            播放
+          </button>
+          <button onclick="toggleSelectMode()" id="selectModeBtn" class="hidden px-4 py-2 text-sm rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors">选择</button>
+          <button onclick="toggleThemePanel()" class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors" title="切换背景">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4z"/></svg>
+          </button>
+          <button onclick="openUploadModal()" class="px-5 py-2.5 bg-white text-black rounded-full text-sm font-medium hover:bg-gray-100 transition-colors">上传</button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- 批量操作栏 -->
+    <div id="batchActionBar" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden">
+      <div class="flex items-center gap-4 bg-[#1d1d1f] backdrop-blur-xl rounded-2xl px-6 py-4 shadow-2xl border border-white/10">
+        <span id="selectedCount" class="text-sm text-gray-400">已选择 0 项</span>
+        <button onclick="selectAll()" class="px-4 py-2 text-sm text-white hover:bg-white/10 rounded-full transition-colors">全选</button>
+        <div class="w-px h-6 bg-white/20"></div>
+        <button onclick="playSelected()" class="px-4 py-2 text-sm text-red-400 hover:bg-red-500/10 rounded-full transition-colors flex items-center gap-2">
+          <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>播放
+        </button>
+        <button onclick="deleteSelected()" class="px-4 py-2 text-sm text-red-400 hover:bg-red-500/10 rounded-full transition-colors">删除</button>
+        <button onclick="toggleSelectMode()" class="px-4 py-2 text-sm text-gray-400 hover:text-white transition-colors">取消</button>
+      </div>
+    </div>
+
+    <!-- 主题选择面板 -->
+    <div id="themePanel" class="fixed top-20 right-6 z-50 hidden">
+      <div class="theme-panel rounded-2xl p-4 shadow-2xl min-w-[220px]">
+        <p class="text-sm text-gray-400 mb-3">选择背景</p>
+        <div class="grid grid-cols-4 gap-3 mb-4">
+          <div class="theme-option bg-black active" data-theme="dark" title="深空黑" onclick="setTheme('dark')"></div>
+          <div class="theme-option bg-gradient-to-br from-gray-100 to-gray-200" data-theme="light" title="纯净白" onclick="setTheme('light')"></div>
+          <div class="theme-option bg-gradient-to-br from-purple-500 via-pink-500 to-purple-400" data-theme="sunset" title="落日紫" onclick="setTheme('sunset')"></div>
+          <div class="theme-option bg-gradient-to-br from-cyan-500 to-blue-600" data-theme="ocean" title="海洋蓝" onclick="setTheme('ocean')"></div>
+          <div class="theme-option bg-gradient-to-br from-emerald-500 to-green-400" data-theme="forest" title="森林绿" onclick="setTheme('forest')"></div>
+          <div class="theme-option bg-gradient-to-br from-indigo-950 via-purple-900 to-slate-800" data-theme="night" title="星空夜" onclick="setTheme('night')"></div>
+          <div class="theme-option bg-gradient-to-br from-pink-300 to-rose-200" data-theme="warm" title="暖阳粉" onclick="setTheme('warm')"></div>
+          <div class="theme-option bg-gradient-to-br from-yellow-600 via-yellow-400 to-amber-200" data-theme="gold" title="琥珀金" onclick="setTheme('gold')"></div>
+        </div>
+        <div class="border-t border-white/10 pt-4">
+          <p class="text-sm text-gray-400 mb-3">自定义颜色</p>
+          <div class="flex items-center gap-3">
+            <input type="color" id="customBgColor" value="#1a1a2e" class="w-10 h-10 rounded-lg cursor-pointer border-2 border-white/20" onchange="applyCustomColor()">
+            <input type="text" id="customColorInput" value="#1a1a2e" class="flex-1 px-3 py-2 bg-white/10 rounded-lg text-sm text-white border border-white/20 outline-none focus:border-[#2997ff]" onchange="applyCustomColorFromInput()">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 瀑布流画廊视图 -->
+    <main id="galleryView" class="pt-24 px-6 pb-12">
+      <div class="max-w-7xl mx-auto mb-6">
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="text-sm text-gray-500 mr-2">分类:</span>
+          <button class="filter-btn active px-4 py-2 text-sm rounded-full bg-white/10 text-white" data-filter="all">全部</button>
+          <button class="filter-btn px-4 py-2 text-sm rounded-full bg-white/10 text-white" data-filter="人物">人物</button>
+          <button class="filter-btn px-4 py-2 text-sm rounded-full bg-white/10 text-white" data-filter="风景">风景</button>
+          <button class="filter-btn px-4 py-2 text-sm rounded-full bg-white/10 text-white" data-filter="建筑">建筑</button>
+          <button class="filter-btn px-4 py-2 text-sm rounded-full bg-white/10 text-white" data-filter="动物">动物</button>
+          <button class="filter-btn px-4 py-2 text-sm rounded-full bg-white/10 text-white" data-filter="美食">美食</button>
+          <div class="h-6 w-px bg-white/20 mx-2"></div>
+          <select id="yearSelect" onchange="filterByTime()" class="bg-white/10 text-white text-sm px-3 py-2 rounded-full border-none outline-none cursor-pointer">
+            <option value="all">全部年份</option>
+          </select>
+          <select id="monthSelect" onchange="filterByTime()" class="bg-white/10 text-white text-sm px-3 py-2 rounded-full border-none outline-none cursor-pointer">
+            <option value="all">全部月份</option>
+          </select>
+        </div>
+      </div>
+      <div class="max-w-7xl mx-auto">
+        <div id="gallery" class="masonry"></div>
+        <div id="emptyState" class="hidden text-center py-20">
+          <div class="w-20 h-20 mx-auto mb-6 rounded-full bg-white/5 flex items-center justify-center">
+            <svg class="w-10 h-10 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+          </div>
+          <h3 class="text-xl text-gray-400 mb-2">还没有照片</h3>
+          <button onclick="openUploadModal()" class="px-6 py-3 bg-white text-black rounded-full text-sm font-medium hover:bg-gray-100 transition-colors">立即上传</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- 相册库视图 -->
+    <main id="albumView" class="pt-24 px-6 pb-12 hidden">
+      <div class="max-w-7xl mx-auto">
+        <div class="flex items-center justify-between mb-6">
+          <h2 class="text-xl font-semibold">相册库 <span class="text-gray-500 text-base font-normal ml-2">共 <span id="albumCount">0</span> 张照片</span></h2>
+          <button onclick="toggleSelectMode()" id="albumSelectBtn" class="px-4 py-2 text-sm rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors">选择</button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-4" id="albumGrid"></div>
+        <div id="albumEmptyState" class="hidden text-center py-20">
+          <h3 class="text-xl text-gray-400 mb-2">还没有照片</h3>
+          <button onclick="openUploadModal()" class="px-6 py-3 bg-white text-black rounded-full text-sm font-medium hover:bg-gray-100 transition-colors">立即上传</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- 上传模态框 -->
+    <div id="uploadModal" class="fixed inset-0 z-50 hidden">
+      <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" onclick="closeUploadModal()"></div>
+      <div class="absolute inset-x-4 top-1/2 -translate-y-1/2 max-w-lg mx-auto bg-[#1d1d1f] rounded-2xl p-8">
+        <h2 class="text-2xl font-semibold mb-6">上传照片</h2>
+        <div id="dropZone" class="upload-zone rounded-2xl p-12 text-center cursor-pointer" onclick="document.getElementById('fileInput').click()">
+          <input type="file" id="fileInput" multiple accept="image/*" class="hidden" onchange="handleFiles(this.files)">
+          <svg class="w-12 h-12 mx-auto mb-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+          <p class="text-gray-400 mb-2">拖拽文件到这里，或点击选择</p>
+          <p class="text-gray-600 text-sm">支持 JPG、PNG、GIF、WebP 格式</p>
+        </div>
+        <div class="mt-6">
+          <label class="block text-sm text-gray-400 mb-2">分类标签</label>
+          <div class="flex flex-wrap gap-2">
+            <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" value="人物" class="category-check w-4 h-4 rounded accent-[#2997ff]"><span class="text-sm text-gray-300">人物</span></label>
+            <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" value="风景" class="category-check w-4 h-4 rounded accent-[#2997ff]"><span class="text-sm text-gray-300">风景</span></label>
+            <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" value="建筑" class="category-check w-4 h-4 rounded accent-[#2997ff]"><span class="text-sm text-gray-300">建筑</span></label>
+            <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" value="动物" class="category-check w-4 h-4 rounded accent-[#2997ff]"><span class="text-sm text-gray-300">动物</span></label>
+            <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" value="美食" class="category-check w-4 h-4 rounded accent-[#2997ff]"><span class="text-sm text-gray-300">美食</span></label>
+          </div>
+        </div>
+        <div class="flex gap-3 mt-8">
+          <button onclick="closeUploadModal()" class="flex-1 py-3 rounded-full border border-gray-600 text-gray-300 hover:bg-white/5 transition-colors">取消</button>
+          <button onclick="uploadMedia()" class="flex-1 py-3 rounded-full bg-[#2997ff] text-white hover:bg-[#0077ed] transition-colors font-medium">上传</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 幻灯片选择模态框 -->
+    <div id="slideshowSelectModal" class="fixed inset-0 z-50 hidden">
+      <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" onclick="closeSlideshowSelect()"></div>
+      <div class="absolute inset-x-4 top-1/2 -translate-y-1/2 max-w-2xl mx-auto bg-[#1d1d1f] rounded-2xl p-6 max-h-[80vh] overflow-hidden flex flex-col">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-xl font-semibold">选择要播放的照片</h2>
+          <span id="selectSlideCount" class="text-sm text-gray-400">已选 0 张</span>
+        </div>
+        <div class="album-grid flex-1 overflow-y-auto mb-4" id="slideshowSelectGrid"></div>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-4">
+            <label class="text-sm text-gray-400">播放间隔:</label>
+            <select id="slideInterval" class="bg-white/10 text-white text-sm px-3 py-2 rounded-full border-none outline-none cursor-pointer">
+              <option value="2000">2秒</option>
+              <option value="3000" selected>3秒</option>
+              <option value="5000">5秒</option>
+              <option value="8000">8秒</option>
+              <option value="10000">10秒</option>
+            </select>
+          </div>
+          <div class="flex gap-3">
+            <button onclick="closeSlideshowSelect()" class="px-4 py-2 rounded-full border border-gray-600 text-gray-300 hover:bg-white/5 transition-colors">取消</button>
+            <button onclick="playAllSlideshow()" class="px-6 py-2 rounded-full bg-red-500 text-white hover:bg-red-600 transition-colors flex items-center gap-2">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              播放全部
+            </button>
+            <button onclick="playSelectedSlideshow()" id="playSelectedBtn" disabled class="px-6 py-2 rounded-full bg-[#2997ff] text-white hover:bg-[#0077ed] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              播放选中
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 预览模态框 -->
+    <div id="previewModal" class="fixed inset-0 z-50 hidden">
+      <div class="modal absolute inset-0 bg-black/95" onclick="closePreview()"></div>
+      <button onclick="closePreview()" class="absolute top-6 right-6 z-10 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+      <div class="absolute inset-0 flex items-center justify-center p-8">
+        <img id="previewImage" class="max-w-full max-h-full object-contain rounded-lg" style="display:none;">
+      </div>
+      <div class="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-black/80 to-transparent">
+        <div id="previewInfo" class="max-w-4xl mx-auto flex items-center justify-between">
+          <div>
+            <h3 id="previewTitle" class="text-xl font-semibold mb-1"></h3>
+            <p id="previewMeta" class="text-gray-400 text-sm"></p>
+          </div>
+          <button onclick="deleteCurrentPhoto()" class="px-4 py-2 rounded-full bg-red-500/80 text-white text-sm hover:bg-red-500 transition-colors flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7"/></svg>
+            删除
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 幻灯片播放 -->
+    <div id="slideshowModal" class="slide-show-container hidden" style="z-index: 100;">
+      <img id="slideImage" class="slide-image" onclick="toggleSlideshowControls()">
+      <div id="slideshowControls" class="absolute inset-0" style="z-index: 101;">
+        <button onclick="closeSlideshow()" class="absolute top-20 right-6 z-50 w-12 h-12 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center transition-colors shadow-lg">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+        <div class="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-black/80 to-transparent">
+          <div class="max-w-4xl mx-auto">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 id="slideTitle" class="text-xl font-semibold mb-1"></h3>
+                <p id="slideMeta" class="text-gray-400 text-sm"></p>
+              </div>
+              <div class="flex items-center gap-4">
+                <span id="slideCounter" class="text-sm text-gray-400"></span>
+                <button onclick="toggleSlideshowPlay()" id="playPauseBtn" class="w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors">
+                  <svg id="pauseIcon" class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z"/></svg>
+                  <svg id="playIcon" class="w-6 h-6 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="progress-bar">
+              <div id="slideProgress" class="progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 音乐选择面板 -->
+    <div id="musicPanel" class="fixed top-20 right-6 z-50 hidden" style="width: 360px;">
+      <div class="music-panel rounded-2xl shadow-2xl overflow-hidden">
+        <div class="p-4 border-b border-white/10">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-lg font-semibold">背景音乐</h3>
+            <button onclick="closeMusicPanel()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <div class="relative">
+            <input type="text" id="musicSearchInput" placeholder="搜索音乐或粘贴链接..." 
+              class="w-full px-4 py-2.5 bg-white/10 rounded-xl text-sm outline-none focus:ring-2 focus:ring-[#2997ff]/50"
+              onkeyup="searchMusic(this.value)">
+            <button onclick="addCustomMusic()" class="absolute right-2 top-1/2 -translate-y-1/2 px-3 py-1 bg-[#2997ff] text-white text-xs rounded-lg hover:bg-[#0077ed]">添加</button>
+          </div>
+          <div class="mt-2 flex gap-2 flex-wrap">
+            <span class="px-2 py-1 text-xs bg-white/10 rounded-lg cursor-pointer hover:bg-white/20" onclick="filterMusicByCategory('all')">全部</span>
+            <span class="px-2 py-1 text-xs bg-white/10 rounded-lg cursor-pointer hover:bg-white/20" onclick="filterMusicByCategory('relax')">放松</span>
+            <span class="px-2 py-1 text-xs bg-white/10 rounded-lg cursor-pointer hover:bg-white/20" onclick="filterMusicByCategory('nature')">自然</span>
+            <span class="px-2 py-1 text-xs bg-white/10 rounded-lg cursor-pointer hover:bg-white/20" onclick="filterMusicByCategory('ambient')">氛围</span>
+          </div>
+        </div>
+        <div id="musicList" class="max-h-80 overflow-y-auto p-2">
+          <!-- 音乐列表由JS渲染 -->
+        </div>
+      </div>
+    </div>
+
+    <!-- 音乐播放控制条 -->
+    <div id="musicControlBar" class="fixed bottom-0 left-0 right-0 z-50 music-control-bar hidden">
+      <div class="max-w-7xl mx-auto px-6 py-3">
+        <div class="flex items-center gap-4">
+          <button onclick="toggleMusicPlay()" id="musicPlayBtn" class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors">
+            <svg id="musicPlayIcon" class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <svg id="musicPauseIcon" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z"/></svg>
+          </button>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-3">
+              <span id="musicTitle" class="text-sm font-medium truncate">未选择音乐</span>
+              <span id="musicTime" class="text-xs text-gray-400">0:00 / 0:00</span>
+            </div>
+            <div class="flex items-center gap-2 mt-1">
+              <input type="range" id="musicProgress" class="flex-1" value="0" min="0" max="100" onchange="seekMusic(this.value)">
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-gray-400" fill="currentColor" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3z"/></svg>
+            <input type="range" id="volumeSlider" value="70" min="0" max="100" onchange="setMusicVolume(this.value)" class="w-20">
+          </div>
+          <button onclick="closeMusic()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 隐藏的音频元素 -->
+    <audio id="bgMusic" loop></audio>
+  </div>
+
+  <script>
+    // 数据存储
+    let mediaData = [];
+    let currentFilter = 'all';
+    let currentYear = 'all';
+    let currentMonth = 'all';
+    let pendingFiles = [];
+    let currentTheme = 'dark';
+    let isSelectMode = false;
+    let selectedIds = new Set();
+    let slideshowIds = [];
+    let slideshowIndex = 0;
+    let slideshowTimer = null;
+    let slideshowPlaying = false;
+    let slideshowControlsVisible = true;
+
+    // 音乐相关
+    let musicData = [];
+    let currentMusic = null;
+    let musicPlaying = false;
+    let musicFilter = 'all';
+    const bgMusic = document.getElementById('bgMusic');
+
+    // 预设免费背景音乐（来自公共领域）
+    const presetMusic = [
+      { id: 1, title: '平静如水', artist: 'Kevin MacLeod', category: 'relax', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Quiet%20Thoughts.mp3', duration: '3:24' },
+      { id: 2, title: '周日早晨', artist: 'Kevin MacLeod', category: 'relax', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Sunday%20Morning.mp3', duration: '2:48' },
+      { id: 3, title: '雨后', artist: 'Kevin MacLeod', category: 'nature', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/After%20Rain.mp3', duration: '3:12' },
+      { id: 4, title: '无限天空', artist: 'Kevin MacLeod', category: 'ambient', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Infinite%20Possibilities.mp3', duration: '4:05' },
+      { id: 5, title: '梦想时光', artist: 'Kevin MacLeod', category: 'relax', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Dreams%20Become%20Real.mp3', duration: '3:33' },
+      { id: 6, title: '森林漫步', artist: 'Kevin MacLeod', category: 'nature', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Forest%20Walk.mp3', duration: '2:56' },
+      { id: 7, title: '暮光之城', artist: 'Kevin MacLeod', category: 'ambient', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Twilight%20Kingdom.mp3', duration: '3:48' },
+      { id: 8, title: '轻松一刻', artist: 'Kevin MacLeod', category: 'relax', url: 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Comfort%20Zone.mp3', duration: '3:15' },
+      { id: 9, title: '海浪声', artist: 'Ambient', category: 'nature', url: 'https://cdn.pixabay.com/audio/2022/03/10/audio_c1a8e5c3b4.mp3', duration: '2:30' },
+      { id: 10, title: '钢琴轻音乐', artist: 'Piano', category: 'ambient', url: 'https://cdn.pixabay.com/audio/2022/05/27/audio_1808fbf07a.mp3', duration: '2:45' },
+    ];
+
+    // 主题映射
+    const themes = {
+      dark: 'bg-dark', light: 'bg-light', sunset: 'bg-gradient-sunset', ocean: 'bg-gradient-ocean',
+      forest: 'bg-gradient-forest', night: 'bg-gradient-night', warm: 'bg-gradient-warm', gold: 'bg-gradient-gold'
+    };
+
+    // 示例数据
+    const sampleImages = [
+      { url: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=800', category: '风景', date: '2024-03-15', title: '山间云海' },
+      { url: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=600', category: '人物', date: '2024-03-14', title: '微笑' },
+      { url: 'https://images.unsplash.com/photo-1486325212027-8081e485255e?w=800', category: '建筑', date: '2024-03-13', title: '城市天际线' },
+      { url: 'https://images.unsplash.com/photo-1518791841217-8f162f1e1131?w=600', category: '动物', date: '2024-03-12', title: '猫咪' },
+      { url: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800', category: '美食', date: '2024-03-11', title: '精致料理' },
+      { url: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=800', category: '风景', date: '2024-03-10', title: '晨雾森林' },
+      { url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600', category: '人物', date: '2024-03-09', title: '文艺气质' },
+      { url: 'https://images.unsplash.com/photo-1480714378408-67cf0d13bc1b?w=800', category: '建筑', date: '2024-03-08', title: '都市夜景' },
+      { url: 'https://images.unsplash.com/photo-1425082661705-1834bfd09dca?w=600', category: '动物', date: '2024-03-07', title: '可爱狗狗' },
+      { url: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800', category: '美食', date: '2024-03-06', title: '健康沙拉' },
+      { url: 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=800', category: '风景', date: '2024-03-05', title: '日落余晖' },
+      { url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=600', category: '人物', date: '2024-03-04', title: '型男' },
+    ];
+
+    // 初始化
+    function init() {
+      const saved = localStorage.getItem('photoGallery');
+      mediaData = saved ? JSON.parse(saved) : sampleImages.map((item, index) => ({ id: Date.now() + index, ...item }));
+
+      const savedTheme = localStorage.getItem('galleryTheme');
+      if (savedTheme && themes[savedTheme]) setTheme(savedTheme, false);
+      else if (savedTheme === 'custom') {
+        const savedBg = localStorage.getItem('galleryCustomBg');
+        if (savedBg) {
+          document.body.style.setProperty('--custom-bg', savedBg);
+          document.body.style.setProperty('--custom-text', localStorage.getItem('galleryCustomText') || '#fff');
+          document.body.classList.add('bg-custom');
+        }
+      }
+
+      // 加载自定义音乐
+      const savedMusic = localStorage.getItem('customMusic');
+      if (savedMusic) {
+        try {
+          const custom = JSON.parse(savedMusic);
+          custom.forEach(m => { if (!musicData.find(x => x.id === m.id)) musicData.push(m); });
+        } catch(e) {}
+      }
+      musicData = [...presetMusic, ...musicData.filter(m => !presetMusic.find(p => p.id === m.id))];
+      renderMusicList();
+
+      initYearSelect();
+      renderGallery();
+      renderAlbum();
+      setupFilterButtons();
+      setupDragDrop();
+      updateSelectModeUI();
+      updatePlayBtn();
+      setupMusicEvents();
+    }
+
+    // 音乐事件监听
+    function setupMusicEvents() {
+      const audio = document.getElementById('bgMusic');
+      audio.addEventListener('timeupdate', () => {
+        const progress = (audio.currentTime / audio.duration) * 100;
+        document.getElementById('musicProgress').value = progress || 0;
+        document.getElementById('musicTime').textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration)}`;
+      });
+      audio.addEventListener('ended', () => { musicPlaying = false; updateMusicPlayBtn(); });
+      audio.addEventListener('play', () => { musicPlaying = true; updateMusicPlayBtn(); });
+      audio.addEventListener('pause', () => { musicPlaying = false; updateMusicPlayBtn(); });
+      audio.volume = 0.7;
+    }
+
+    function formatTime(seconds) {
+      if (isNaN(seconds)) return '0:00';
+      const mins = Math.floor(seconds / 60);
+      const secs = Math.floor(seconds % 60);
+      return `${mins}:${secs.toString().padStart(2, '0')}`;
+    }
+
+    // 音乐面板
+    function toggleMusicPanel() {
+      const panel = document.getElementById('musicPanel');
+      panel.classList.toggle('hidden');
+      document.getElementById('themePanel').classList.add('hidden');
+    }
+
+    function closeMusicPanel() {
+      document.getElementById('musicPanel').classList.add('hidden');
+    }
+
+    function filterMusicByCategory(cat) {
+      musicFilter = cat;
+      renderMusicList();
+    }
+
+    function searchMusic(query) {
+      if (event && event.key !== 'Enter') return;
+      if (!query.trim()) { musicData = [...presetMusic]; renderMusicList(); return; }
+      // 如果是URL，添加为自定义音乐
+      if (query.startsWith('http://') || query.startsWith('https://')) {
+        addCustomMusic();
+        return;
+      }
+      // 搜索
+      const filtered = presetMusic.filter(m => 
+        m.title.toLowerCase().includes(query.toLowerCase()) ||
+        m.artist.toLowerCase().includes(query.toLowerCase())
+      );
+      musicData = [...filtered];
+      renderMusicList();
+    }
+
+    function addCustomMusic() {
+      const input = document.getElementById('musicSearchInput');
+      let url = input.value.trim();
+      if (!url) return;
+      if (!url.startsWith('http://') && !url.startsWith('https://')) {
+        alert('请输入有效的音频链接');
+        return;
+      }
+      const id = Date.now();
+      const title = url.split('/').pop().split('.')[0] || '自定义音乐';
+      const customMusic = { id, title, artist: '自定义', category: 'custom', url, duration: '--:--' };
+      musicData.unshift(customMusic);
+      // 保存到localStorage
+      const saved = JSON.parse(localStorage.getItem('customMusic') || '[]');
+      saved.unshift(customMusic);
+      localStorage.setItem('customMusic', JSON.stringify(saved));
+      renderMusicList();
+      input.value = '';
+      playMusic(id);
+    }
+
+    function renderMusicList() {
+      const list = document.getElementById('musicList');
+      let filtered = musicData;
+      if (musicFilter !== 'all') {
+        filtered = filtered.filter(m => m.category === musicFilter);
+      }
+      if (filtered.length === 0) {
+        list.innerHTML = '<div class="text-center py-8 text-gray-500">没有找到音乐</div>';
+        return;
+      }
+      list.innerHTML = filtered.map(m => `
+        <div class="music-item ${currentMusic && currentMusic.id === m.id ? 'playing' : ''}" onclick="playMusic(${m.id})">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-lg bg-white/10 flex items-center justify-center">
+              <svg class="w-5 h-5 text-[#2997ff]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/></svg>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="text-sm font-medium truncate">${m.title}</div>
+              <div class="text-xs text-gray-400 truncate">${m.artist} · ${m.duration}</div>
+            </div>
+            ${currentMusic && currentMusic.id === m.id && musicPlaying ? '<svg class="w-5 h-5 text-[#2997ff]" fill="currentColor" viewBox="0 0 24 24"><path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z"/></svg>' : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function playMusic(id) {
+      const music = musicData.find(m => m.id === id);
+      if (!music) return;
+      currentMusic = music;
+      const audio = document.getElementById('bgMusic');
+      audio.src = music.url;
+      audio.play().catch(e => console.log('播放失败:', e));
+      document.getElementById('musicTitle').textContent = music.title;
+      document.getElementById('musicControlBar').classList.remove('hidden');
+      renderMusicList();
+      closeMusicPanel();
+    }
+
+    function toggleMusicPlay() {
+      const audio = document.getElementById('bgMusic');
+      if (!currentMusic) return;
+      if (musicPlaying) audio.pause();
+      else audio.play();
+    }
+
+    function updateMusicPlayBtn() {
+      document.getElementById('musicPlayIcon').classList.toggle('hidden', musicPlaying);
+      document.getElementById('musicPauseIcon').classList.toggle('hidden', !musicPlaying);
+    }
+
+    function setMusicVolume(val) {
+      document.getElementById('bgMusic').volume = val / 100;
+    }
+
+    function seekMusic(val) {
+      const audio = document.getElementById('bgMusic');
+      audio.currentTime = (val / 100) * audio.duration;
+    }
+
+    function closeMusic() {
+      const audio = document.getElementById('bgMusic');
+      audio.pause();
+      audio.src = '';
+      currentMusic = null;
+      musicPlaying = false;
+      document.getElementById('musicControlBar').classList.add('hidden');
+      renderMusicList();
+    }
+
+    // 显示画廊视图
+    function showGallery() {
+      document.getElementById('galleryView').classList.remove('hidden');
+      document.getElementById('albumView').classList.add('hidden');
+    }
+
+    // 显示相册库视图
+    function showAlbum() {
+      document.getElementById('galleryView').classList.add('hidden');
+      document.getElementById('albumView').classList.remove('hidden');
+      renderAlbum();
+    }
+
+    // 渲染相册库
+    function renderAlbum() {
+      const grid = document.getElementById('albumGrid');
+      const emptyState = document.getElementById('albumEmptyState');
+      document.getElementById('albumCount').textContent = mediaData.length;
+      
+      if (mediaData.length === 0) {
+        grid.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+      
+      grid.innerHTML = mediaData.map(item => `
+        <div class="album-thumb ${selectedIds.has(item.id) ? 'selected' : ''}" data-id="${item.id}" onclick="albumItemClick(${item.id})">
+          <img src="${item.url}" alt="${item.title}">
+        </div>
+      `).join('');
+    }
+
+    // 相册项点击
+    function albumItemClick(id) {
+      if (isSelectMode) {
+        toggleSelect(id);
+        renderAlbum();
+      } else {
+        openPreview(id);
+      }
+    }
+
+    // 渲染画廊
+    function renderGallery() {
+      const gallery = document.getElementById('gallery');
+      const emptyState = document.getElementById('emptyState');
+      
+      let filtered = mediaData;
+      if (currentFilter !== 'all') filtered = filtered.filter(item => item.category === currentFilter);
+      if (currentYear !== 'all') filtered = filtered.filter(item => item.date?.startsWith(currentYear));
+      if (currentMonth !== 'all') filtered = filtered.filter(item => item.date?.substring(5, 7) === currentMonth);
+      
+      if (filtered.length === 0) {
+        gallery.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+      
+      const sortValue = document.getElementById('sortSelect')?.value || 'newest';
+      filtered.sort((a, b) => sortValue === 'newest' ? new Date(b.date) - new Date(a.date) : new Date(a.date) - new Date(b.date));
+      
+      gallery.innerHTML = filtered.map((item, index) => `
+        <div class="masonry-item fade-in ${selectedIds.has(item.id) ? 'selected' : ''}" style="animation-delay: ${index * 50}ms" data-id="${item.id}" onclick="${isSelectMode ? `toggleSelect(${item.id})` : `openPreview(${item.id})`}">
+          <div class="checkbox"><svg class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg></div>
+          <img src="${item.url}" alt="${item.title}" loading="lazy">
+          <div class="media-tag">${item.category}</div>
+        </div>
+      `).join('');
+    }
+
+    // 更新播放按钮
+    function updatePlayBtn() {
+      const btn = document.getElementById('playBtn');
+      btn.classList.toggle('hidden', mediaData.length === 0);
+    }
+
+    // 打开幻灯片选择
+    function openSlideshowSelect() {
+      const grid = document.getElementById('slideshowSelectGrid');
+      grid.innerHTML = mediaData.map(item => `
+        <div class="album-thumb ${selectedIds.has(item.id) ? 'selected' : ''}" data-id="${item.id}" onclick="toggleSlideshowSelect(${item.id})">
+          <img src="${item.url}" alt="${item.title}">
+        </div>
+      `).join('');
+      updateSlideshowSelectCount();
+      document.getElementById('slideshowSelectModal').classList.remove('hidden');
+    }
+
+    // 切换幻灯片选择
+    function toggleSlideshowSelect(id) {
+      toggleSelect(id);
+      document.querySelectorAll(`#slideshowSelectGrid .album-thumb`).forEach(el => {
+        el.classList.toggle('selected', selectedIds.has(parseInt(el.dataset.id)));
+      });
+      updateSlideshowSelectCount();
+    }
+
+    // 更新幻灯片选择数量
+    function updateSlideshowSelectCount() {
+      const count = selectedIds.size;
+      document.getElementById('selectSlideCount').textContent = `已选 ${count} 张`;
+      document.getElementById('playSelectedBtn').disabled = count === 0;
+    }
+
+    // 关闭幻灯片选择
+    function closeSlideshowSelect() {
+      document.getElementById('slideshowSelectModal').classList.add('hidden');
+    }
+
+    // 播放全部
+    function playAllSlideshow() {
+      slideshowIds = mediaData.map(item => item.id);
+      closeSlideshowSelect();
+      startSlideshow();
+    }
+
+    // 播放选中
+    function playSelectedSlideshow() {
+      slideshowIds = Array.from(selectedIds);
+      closeSlideshowSelect();
+      startSlideshow();
+    }
+
+    // 播放选中项（从批量操作栏）
+    function playSelected() {
+      if (selectedIds.size > 0) {
+        slideshowIds = Array.from(selectedIds);
+        toggleSelectMode();
+        startSlideshow();
+      }
+    }
+
+    // 开始幻灯片
+    function startSlideshow() {
+      if (slideshowIds.length === 0) return;
+      slideshowIndex = 0;
+      slideshowPlaying = true;
+      document.getElementById('slideshowModal').classList.remove('hidden');
+      document.getElementById('playIcon').classList.add('hidden');
+      document.getElementById('pauseIcon').classList.remove('hidden');
+      showSlide();
+      startTimer();
+    }
+
+    // 显示幻灯片
+    function showSlide() {
+      const item = mediaData.find(m => m.id === slideshowIds[slideshowIndex]);
+      if (!item) return;
+      document.getElementById('slideImage').src = item.url;
+      document.getElementById('slideTitle').textContent = item.title;
+      document.getElementById('slideMeta').textContent = `${item.category} · ${item.date}`;
+      document.getElementById('slideCounter').textContent = `${slideshowIndex + 1} / ${slideshowIds.length}`;
+    }
+
+    // 开始计时器
+    function startTimer() {
+      clearInterval(slideshowTimer);
+      const interval = parseInt(document.getElementById('slideInterval').value);
+      let progress = 0;
+      slideshowTimer = setInterval(() => {
+        if (slideshowPlaying) {
+          progress += 100 / (interval / 100);
+          document.getElementById('slideProgress').style.width = `${Math.min(progress, 100)}%`;
+          if (progress >= 100) {
+            nextSlide();
+            progress = 0;
+          }
+        }
+      }, 100);
+    }
+
+    // 下一张
+    function nextSlide() {
+      slideshowIndex = (slideshowIndex + 1) % slideshowIds.length;
+      showSlide();
+    }
+
+    // 上一张
+    function prevSlide() {
+      slideshowIndex = (slideshowIndex - 1 + slideshowIds.length) % slideshowIds.length;
+      showSlide();
+    }
+
+    // 切换播放/暂停
+    function toggleSlideshowPlay() {
+      slideshowPlaying = !slideshowPlaying;
+      document.getElementById('playIcon').classList.toggle('hidden', slideshowPlaying);
+      document.getElementById('pauseIcon').classList.toggle('hidden', !slideshowPlaying);
+    }
+
+    // 切换控制栏
+    function toggleSlideshowControls() {
+      slideshowControlsVisible = !slideshowControlsVisible;
+      const controls = document.getElementById('slideshowControls');
+      controls.style.opacity = slideshowControlsVisible ? 1 : 0;
+      controls.style.pointerEvents = slideshowControlsVisible ? 'auto' : 'none';
+    }
+
+    // 关闭幻灯片
+    function closeSlideshow() {
+      clearInterval(slideshowTimer);
+      document.getElementById('slideshowModal').classList.add('hidden');
+      slideshowPlaying = false;
+    }
+
+    // 切换选择模式
+    function toggleSelectMode() {
+      isSelectMode = !isSelectMode;
+      if (!isSelectMode) selectedIds.clear();
+      updateSelectModeUI();
+      renderGallery();
+      renderAlbum();
+    }
+
+    // 更新选择模式UI
+    function updateSelectModeUI() {
+      const selectBtn = document.getElementById('selectModeBtn');
+      const albumSelectBtn = document.getElementById('albumSelectBtn');
+      const batchBar = document.getElementById('batchActionBar');
+      
+      if (mediaData.length > 0) {
+        selectBtn?.classList.remove('hidden');
+        albumSelectBtn?.classList.remove('hidden');
+      } else {
+        selectBtn?.classList.add('hidden');
+        albumSelectBtn?.classList.add('hidden');
+      }
+      
+      if (isSelectMode) {
+        selectBtn.textContent = '取消';
+        albumSelectBtn.textContent = '取消';
+        batchBar.classList.remove('hidden');
+        document.body.classList.add('select-mode');
+      } else {
+        selectBtn.textContent = '选择';
+        albumSelectBtn.textContent = '选择';
+        batchBar.classList.add('hidden');
+        document.body.classList.remove('select-mode');
+      }
+      updateSelectedCount();
+    }
+
+    // 更新选中数量
+    function updateSelectedCount() {
+      document.getElementById('selectedCount').textContent = `已选择 ${selectedIds.size} 项`;
+    }
+
+    // 切换选中
+    function toggleSelect(id) {
+      if (selectedIds.has(id)) selectedIds.delete(id);
+      else selectedIds.add(id);
+      updateSelectedCount();
+    }
+
+    // 全选
+    function selectAll() {
+      document.querySelectorAll('.masonry-item, .album-thumb').forEach(item => {
+        selectedIds.add(parseInt(item.dataset.id));
+        item.classList.add('selected');
+      });
+      updateSelectedCount();
+      renderAlbum();
+    }
+
+    // 删除选中
+    function deleteSelected() {
+      if (selectedIds.size === 0) return;
+      if (confirm(`确定要删除选中的 ${selectedIds.size} 张照片吗？`)) {
+        mediaData = mediaData.filter(item => !selectedIds.has(item.id));
+        localStorage.setItem('photoGallery', JSON.stringify(mediaData));
+        selectedIds.clear();
+        toggleSelectMode();
+        initYearSelect();
+        renderGallery();
+        renderAlbum();
+        updatePlayBtn();
+      }
+    }
+
+    // 主题相关
+    function toggleThemePanel() {
+      document.getElementById('themePanel').classList.toggle('hidden');
+    }
+
+    function setTheme(theme, save = true) {
+      Object.values(themes).forEach(cls => document.body.classList.remove(cls));
+      document.body.classList.remove('bg-custom');
+      document.body.classList.add(themes[theme]);
+      document.querySelectorAll('.theme-option').forEach(opt => {
+        opt.classList.toggle('active', opt.dataset.theme === theme);
+      });
+      document.getElementById('themePanel').classList.add('hidden');
+      if (save) localStorage.setItem('galleryTheme', theme);
+    }
+
+    function applyCustomColor() {
+      const color = document.getElementById('customBgColor').value;
+      document.getElementById('customColorInput').value = color;
+      Object.values(themes).forEach(cls => document.body.classList.remove(cls));
+      const isLight = isLightColor(color);
+      document.body.style.setProperty('--custom-bg', color);
+      document.body.style.setProperty('--custom-text', isLight ? '#1d1d1f' : '#ffffff');
+      document.body.classList.add('bg-custom');
+      document.querySelectorAll('.theme-option').forEach(opt => opt.classList.remove('active'));
+      localStorage.setItem('galleryTheme', 'custom');
+      localStorage.setItem('galleryCustomBg', color);
+      localStorage.setItem('galleryCustomText', isLight ? '#1d1d1f' : '#ffffff');
+    }
+
+    function applyCustomColorFromInput() {
+      let color = document.getElementById('customColorInput').value.trim();
+      if (!color.startsWith('#')) color = '#' + color;
+      if (/^#[0-9A-Fa-f]{6}$/.test(color)) {
+        document.getElementById('customBgColor').value = color;
+        applyCustomColor();
+      }
+    }
+
+    function isLightColor(hex) {
+      const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+      return (r * 299 + g * 587 + b * 114) / 1000 > 128;
+    }
+
+    document.addEventListener('click', e => {
+      const panel = document.getElementById('themePanel');
+      const btn = document.querySelector('[onclick="toggleThemePanel()"]');
+      if (!panel.contains(e.target) && !btn.contains(e.target)) panel.classList.add('hidden');
+    });
+
+    // 筛选
+    function initYearSelect() {
+      const years = [...new Set(mediaData.map(item => item.date?.substring(0, 4)))].filter(Boolean).sort().reverse();
+      const yearSelect = document.getElementById('yearSelect');
+      yearSelect.innerHTML = '<option value="all">全部年份</option>';
+      years.forEach(year => { yearSelect.innerHTML += `<option value="${year}">${year}</option>`; });
+    }
+
+    function filterByTime() {
+      currentYear = document.getElementById('yearSelect').value;
+      currentMonth = document.getElementById('monthSelect').value;
+      renderGallery();
+    }
+
+    function setupFilterButtons() {
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentFilter = btn.dataset.filter;
+          renderGallery();
+        });
+      });
+    }
+
+    function sortMedia() { renderGallery(); }
+
+    // 上传
+    function openUploadModal() {
+      document.getElementById('uploadModal').classList.remove('hidden');
+      pendingFiles = [];
+      document.querySelectorAll('.category-check').forEach(cb => cb.checked = false);
+      document.getElementById('fileInput').value = '';
+    }
+
+    function closeUploadModal() { document.getElementById('uploadModal').classList.add('hidden'); }
+
+    function setupDragDrop() {
+      const dropZone = document.getElementById('dropZone');
+      ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(event => {
+        dropZone.addEventListener(event, e => { e.preventDefault(); e.stopPropagation(); });
+      });
+      ['dragenter', 'dragover'].forEach(event => { dropZone.addEventListener(event, () => dropZone.classList.add('dragover')); });
+      ['dragleave', 'drop'].forEach(event => { dropZone.addEventListener(event, () => dropZone.classList.remove('dragover')); });
+      dropZone.addEventListener('drop', e => { handleFiles(e.dataTransfer.files); });
+    }
+
+    function handleFiles(files) {
+      pendingFiles = Array.from(files);
+      if (pendingFiles.length > 0) document.querySelector('.upload-zone p').textContent = `已选择 ${pendingFiles.length} 个文件`;
+    }
+
+    function uploadMedia() {
+      const categories = [];
+      document.querySelectorAll('.category-check:checked').forEach(cb => { categories.push(cb.value); });
+      if (categories.length === 0) categories.push('风景');
+      
+      pendingFiles.forEach((file, index) => {
+        const reader = new FileReader();
+        reader.onload = e => {
+          const newItem = { id: Date.now() + index, url: e.target.result, category: categories[index % categories.length], date: new Date().toISOString().split('T')[0], title: file.name.replace(/\.[^/.]+$/, '') };
+          mediaData.unshift(newItem);
+          localStorage.setItem('photoGallery', JSON.stringify(mediaData));
+          renderGallery();
+          renderAlbum();
+          initYearSelect();
+          updatePlayBtn();
+        };
+        reader.readAsDataURL(file);
+      });
+      closeUploadModal();
+    }
+
+    // 预览
+    let currentPreviewId = null;
+
+    function openPreview(id) {
+      currentPreviewId = id;
+      const item = mediaData.find(m => m.id === id);
+      if (!item) return;
+      document.getElementById('previewImage').src = item.url;
+      document.getElementById('previewImage').style.display = 'block';
+      document.getElementById('previewTitle').textContent = item.title;
+      document.getElementById('previewMeta').textContent = `${item.category} · ${item.date}`;
+      document.getElementById('previewModal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closePreview() {
+      document.getElementById('previewModal').classList.add('hidden');
+      document.body.style.overflow = '';
+      currentPreviewId = null;
+    }
+
+    function deleteCurrentPhoto() {
+      if (!currentPreviewId) return;
+      if (confirm('确定要删除这张照片吗？')) {
+        mediaData = mediaData.filter(item => item.id !== currentPreviewId);
+        localStorage.setItem('photoGallery', JSON.stringify(mediaData));
+        closePreview();
+        initYearSelect();
+        renderGallery();
+        renderAlbum();
+        updatePlayBtn();
+      }
+    }
+
+    // 键盘事件
+    document.addEventListener('keydown', e => {
+      const slideshowOpen = !document.getElementById('slideshowModal').classList.contains('hidden');
+      const previewOpen = !document.getElementById('previewModal').classList.contains('hidden');
+      const uploadOpen = !document.getElementById('uploadModal').classList.contains('hidden');
+      const selectOpen = !document.getElementById('slideshowSelectModal').classList.contains('hidden');
+      const musicPanelOpen = !document.getElementById('musicPanel').classList.contains('hidden');
+
+      if (e.key === 'Escape') {
+        if (slideshowOpen) { closeSlideshow(); return; }
+        if (previewOpen) { closePreview(); return; }
+        if (uploadOpen) { closeUploadModal(); return; }
+        if (selectOpen) { closeSlideshowSelect(); return; }
+        if (musicPanelOpen) { closeMusicPanel(); return; }
+      }
+      if (slideshowOpen) {
+        if (e.key === 'ArrowRight') nextSlide();
+        if (e.key === 'ArrowLeft') prevSlide();
+        if (e.key === ' ') { e.preventDefault(); toggleSlideshowPlay(); }
+      }
+    });
+
+    init();
+  </script>
+</body>
+</html>
